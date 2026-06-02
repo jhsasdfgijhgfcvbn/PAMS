@@ -1,0 +1,62 @@
+package com.example.model;
+
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "Notification")
+public class Notification {
+	public enum NotificationType {
+		CONFIRMATION, REMINDER
+	}
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long notificationId;
+	private Long recipientId;
+	private String message;
+
+	@Enumerated(EnumType.STRING)
+	private NotificationType notificationType;
+	private LocalDateTime sentDate;
+
+	public Long getNotificationId() {
+		return notificationId;
+	}
+
+	public void setNotificationId(Long notificationId) {
+		this.notificationId = notificationId;
+	}
+
+	public Long getRecipientId() {
+		return recipientId;
+	}
+
+	public void setRecipientId(Long recipientId) {
+		this.recipientId = recipientId;
+	}
+
+	public String getMessage() {
+		return message;
+	}
+
+	public void setMessage(String message) {
+		this.message = message;
+	}
+
+	public NotificationType getNotificationType() {
+		return notificationType;
+	}
+
+	public void setNotificationType(NotificationType notificationType) {
+		this.notificationType = notificationType;
+	}
+
+	public LocalDateTime getSentDate() {
+		return sentDate;
+	}
+
+	public void setSentDate(LocalDateTime sentDate) {
+		this.sentDate = sentDate;
+	}
+}

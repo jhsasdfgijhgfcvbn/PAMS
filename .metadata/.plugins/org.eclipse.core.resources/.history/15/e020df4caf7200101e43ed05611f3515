@@ -1,0 +1,132 @@
+package com.example.service;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import com.example.model.Appointment;
+import com.example.model.Doctor;
+import com.example.model.SystemLog;
+import com.example.repository.AppointmentRepository;
+import com.example.repository.DoctorRepository;
+import com.example.repository.SystemLogRepository;
+
+@Service
+public class DoctorService {
+    @Autowired private DoctorRepository doctorRepository;
+    @Autowired private AppointmentRepository appointmentRepository; // Still autowired, but direct use of findByDoctor_DoctorId moved
+    @Autowired private SystemLogRepository systemLogRepository;
+
+    /**
+     * Adds a new doctor. Password is stored as plain text.
+     * @param doctor The doctor object to add.
+     * @return The saved Doctor object.
+     */
+    public Doctor addDoctor(Doctor doctor) {
+        Doctor newDoctor = doctorRepository.save(doctor);
+        systemLogRepository.save(new SystemLog(0, LocalDateTime.now(), newDoctor.getEmail(), "REGISTER_DOCTOR", "New doctor registered"));
+        return newDoctor;
+    }
+
+    /**
+     * Retrieves all registered doctors.
+     * @return A list of all doctors.
+     */
+    public List<Doctor> getAllDoctors() { return doctorRepository.findAll(); }
+
+    /**
+     * Updates a doctor's availability. Maps to updateDoctorAvailability() in the PDF.
+     * @param doctorId The ID of the doctor.
+     * @param availability The new availability string.
+     * @return The updated Doctor object.
+     */
+    public Doctor updateDoctorAvailability(int doctorId, String availability) {
+        Doctor doctor = doctorRepository.findById(doctorId).orElseThrow(() -> new RuntimeException("Doctor not found"));
+        doctor.setAvailability(availability);
+        systemLogRepository.save(new SystemLog(0, LocalDateTime.now(), doctor.getEmail(), "UPDATE_DOCTOR_AVAILABILITY", "Doctor availability updated"));
+        return doctorRepository.save(doctor);
+    }
+
+    /**
+     * Finds a doctor by their email for login authentication.
+     * @param email The email of the doctor.
+     * @return An Optional containing the doctor if found.
+     */
+    public Optional<Doctor> findByEmail(String email) {
+        return doctorRepository.findByEmail(email);
+    }
+    
+    /**
+     * Finds a doctor by their ID.
+     * @param id The ID of the doctor.
+     * @return An Optional containing the doctor if found.
+     */
+    public Optional<Doctor> findById(int id) {
+        return doctorRepository.findById(id);
+    }
+
+    /**
+     * Generates a list of available time slots for a given doctor and date.
+     * Assumes availability is stored as "HH:MM-HH:MM" (e.g., "09:00-17:00").
+     * Filters out already booked slots.
+     * @param doctorId The ID of the doctor.
+     * @param date The date for which to get time slots.
+     * @return A list of available time slot strings (e.g., "09:00", "09:30").
+     */
+    public List<String> getAvailableTimeSlots(int doctorId, Date date) {
+        Doctor doctor = doctorRepository.findById(doctorId).orElseThrow(() -> new RuntimeException("Doctor not found"));
+        List<String> slots = new ArrayList<>();
+        String availability = doctor.getAvailability(); // e.g., "09:00-17:00"
+
+        if (availability == null || availability.isEmpty()) {
+            return slots; // No availability set
+        }
+
+        try {
+            String[] parts = availability.split("-");
+            if (parts.length != 2) {
+                return slots; // Invalid availability format
+            }
+
+            LocalTime startTime = LocalTime.parse(parts[0].trim());
+            LocalTime endTime = LocalTime.parse(parts[1].trim());
+
+            // Get all appointments for this doctor to check for conflicts
+            List<Appointment> doctorAppointments = appointmentRepository.findByDoctor_DoctorId(doctorId);
+
+            LocalTime currentSlot = startTime;
+            while (currentSlot.isBefore(endTime) || currentSlot.equals(endTime)) {
+                final LocalTime slotToCheck = currentSlot; // Needs to be final for lambda
+
+                // Check if this slot is already booked for this doctor on this specific date
+                boolean isBooked = doctorAppointments.stream()
+                    .filter(appt -> appt.getStatus() == Appointment.AppointmentStatus.BOOKED)
+                    .filter(appt -> {
+                        // Convert java.util.Date to LocalDate for accurate date-only comparison
+                        LocalDate apptDateLocal = appt.getAppointmentDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+                        LocalDate paramDateLocal = date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+                        return apptDateLocal.isEqual(paramDateLocal) && appt.getTimeSlot().equals(slotToCheck);
+                    })
+                    .findAny()
+                    .isPresent();
+
+                if (!isBooked) {
+                    slots.add(currentSlot.toString());
+                }
+                currentSlot = currentSlot.plusMinutes(30); // Assuming 30-minute slots
+            }
+        } catch (Exception e) {
+            System.err.println("Error parsing doctor availability or generating slots: " + e.getMessage());
+            // In a real application, log this error properly using SLF4J logger
+        }
+        return slots;
+    }
+}

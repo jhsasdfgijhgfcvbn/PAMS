@@ -1,0 +1,90 @@
+package com.example.controller;
+
+
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.example.dto.RegistrationRequest;
+import com.example.model.Appointment;
+import com.example.model.Patient;
+import com.example.service.AppointmentService;
+import com.example.service.PatientService;
+
+import jakarta.validation.Valid;
+
+@RestController
+@RequestMapping("/api/patients")
+public class PatientController {
+    @Autowired private PatientService patientService;
+    @Autowired private AppointmentService appointmentService; // Inject AppointmentService
+
+    /**
+     * Patient registration endpoint. Maps to registerPatient() in the PDF.
+     * Uses RegistrationRequest DTO for validation.
+     * @param registrationRequest The patient details from the registration form.
+     * @return The created patient object with HTTP status 201.
+     */
+    @PostMapping // Added produces
+    public ResponseEntity<Patient> registerPatient(@Valid @RequestBody RegistrationRequest registrationRequest) { // @Valid re-added
+        // Map DTO to Patient model
+        Patient patient = new Patient();
+        patient.setName(registrationRequest.getName());
+        patient.setEmail(registrationRequest.getEmail());
+        patient.setPhone(registrationRequest.getPhone());
+        patient.setAddress(registrationRequest.getAddress());
+        patient.setDob(registrationRequest.getDob());
+        patient.setPassword(registrationRequest.getPassword()); // Password will be stored as plain text
+
+        Patient newPatient = patientService.registerPatient(patient);
+        return new ResponseEntity<>(newPatient, HttpStatus.CREATED);
+    }
+    
+    // Removed: @PostMapping(value = "/login", produces = MediaType.APPLICATION_JSON_VALUE)
+    // Removed: public ResponseEntity<LoginResponse> loginPatient(@Valid @RequestBody LoginRequest request) { ... }
+    // Login handled by AuthController.java
+
+    /**
+     * Updates a patient's profile. Maps to updatePatientProfile() in the PDF.
+     * @param patientId The ID of the patient to update.
+     * @param patientDetails The new patient details.
+     * @return The updated patient object.
+     */
+    @PutMapping(value = "/{patientId}") // Added produces
+    public ResponseEntity<Patient> updatePatientProfile(@PathVariable int patientId, @Valid @RequestBody Patient patientDetails) { // @Valid re-added
+        Patient updatedPatient = patientService.updatePatientProfile(patientId, patientDetails);
+        return ResponseEntity.ok(updatedPatient);
+    }
+
+    /**
+     * Retrieves a single patient's profile.
+     * @param patientId The ID of the patient.
+     * @return The patient object.
+     */
+    @GetMapping(value = "/{patientId}") // Added produces
+    public ResponseEntity<Patient> getPatientProfile(@PathVariable int patientId) {
+        return patientService.findById(patientId)
+                .map(ResponseEntity::ok)
+                .orElse(new ResponseEntity<>(HttpStatus.NOT_FOUND));
+    }
+
+    /**
+     * Retrieves a patient's appointment history. Maps to viewAppointmentHistory() in the PDF.
+     * @param patientId The ID of the patient.
+     * @return A list of appointments for the patient.
+     */
+    @GetMapping(value = "/{patientId}/appointments/history") // Added produces
+    public ResponseEntity<List<Appointment>> viewAppointmentHistory(@PathVariable int patientId) {
+        List<Appointment> appointments = appointmentService.viewAppointmentHistory(patientId);
+        return ResponseEntity.ok(appointments);
+    }
+}

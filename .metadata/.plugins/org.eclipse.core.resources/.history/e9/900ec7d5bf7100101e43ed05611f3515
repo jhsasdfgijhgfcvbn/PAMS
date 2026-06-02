@@ -1,0 +1,110 @@
+package com.pams.controller;
+
+import com.example.model.Admin;
+import com.example.model.Notification;
+import com.example.model.SystemLog;
+import com.example.service.AdminService;
+import com.example.service.NotificationService;
+import com.example.service.SystemLogService;
+
+import jakarta.validation.Valid;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/admin")
+public class AdminController {
+    @Autowired private AdminService adminService;
+    @Autowired private SystemLogService systemLogService;
+    @Autowired private NotificationService notificationService;
+
+    /**
+     * Adds a new admin. Maps to addAdmin() in the PDF.
+     * @param admin The admin details.
+     * @return The created admin object.
+     */
+    @PostMapping("/users")
+    public ResponseEntity<Admin> addAdmin(@Valid @RequestBody Admin admin) {
+        Admin newAdmin = adminService.addAdmin(admin);
+        return new ResponseEntity<>(newAdmin, HttpStatus.CREATED);
+    }
+    
+    /**
+     * Manages users by retrieving a list of all users. Maps to manageUsers() in the PDF.
+     * @return A list of all user objects.
+     */
+    @GetMapping("/users")
+    public ResponseEntity<List<Object>> manageUsers() {
+        List<Object> users = adminService.manageUsers();
+        return ResponseEntity.ok(users);
+    }
+    
+    /**
+     * Retrieves a single user's profile for an admin to view or edit.
+     * @param role The role of the user.
+     * @param id The ID of the user.
+     * @return The user object.
+     */
+    @GetMapping("/users/{role}/{id}")
+    public ResponseEntity<Object> getUserProfile(@PathVariable String role, @PathVariable Long id) {
+        Object user = adminService.getUserByIdAndRole(role, id);
+        if (user != null) {
+            return ResponseEntity.ok(user);
+        }
+        return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+    }
+
+    /**
+     * Updates a user's profile from the admin interface.
+     * Note: The @RequestBody Object userDetails requires careful handling in the service
+     * to cast to the correct type (Patient, Doctor, Admin) for validation and update.
+     * @param role The role of the user.
+     * @param id The ID of the user.
+     * @param userDetails The new user details.
+     * @return The updated user object.
+     */
+    @PutMapping("/users/{role}/{id}")
+    public ResponseEntity<Object> updateUserProfile(@PathVariable String role, @RequestBody Object userDetails, @PathVariable Long id) {
+        Object updatedUser = adminService.updateUserProfile(role, id, userDetails);
+        if (updatedUser != null) {
+            return ResponseEntity.ok(updatedUser);
+        }
+        return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+    }
+    
+    /**
+     * Deletes a user.
+     * @param role The role of the user.
+     * @param id The ID of the user.
+     * @return HTTP status 204 (No Content) on success.
+     */
+    @DeleteMapping("/users/{role}/{id}")
+    public ResponseEntity<Void> deleteUser(@PathVariable String role, @PathVariable Long id) {
+        adminService.deleteUser(role, id);
+        return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+    }
+    
+    /**
+     * Retrieves system logs. Maps to viewSystemLogs() in the PDF.
+     * @return A list of all system logs.
+     */
+    @GetMapping("/system-logs")
+    public ResponseEntity<List<SystemLog>> viewSystemLogs() {
+        List<SystemLog> logs = systemLogService.viewSystemLogs();
+        return ResponseEntity.ok(logs);
+    }
+
+    /**
+     * Retrieves notifications.
+     * @return A list of all notifications.
+     */
+    @GetMapping("/notifications")
+    public ResponseEntity<List<Notification>> viewNotifications() {
+        List<Notification> notifications = notificationService.getAllNotifications();
+        return ResponseEntity.ok(notifications);
+    }
+}

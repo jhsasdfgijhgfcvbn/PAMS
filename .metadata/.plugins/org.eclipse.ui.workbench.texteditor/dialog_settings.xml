@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<section name="Workbench">
+	<item key="hasShownOverlayPopupBefore" value="true"/>
+	<section name="java.lang.Class">
+		<item key="replaceBarOpen" value="true"/>
+		<item key="selection" value="&#x0D;&#x0A;"/>
+		<list key="findhistory">
+			<item value="UserDto"/>
+			<item value="&#x0D;&#x0A;"/>
+			<item value="//"/>
+			<item value=", produces = MediaType.APPLICATION_JSON_VALUE"/>
+		</list>
+		<list key="replacehistory">
+		</list>
+	</section>
+</section>

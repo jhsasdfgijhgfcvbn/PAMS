@@ -1,0 +1,13 @@
+package com.pams.demo;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class PamsApplication2Application {
+
+	public static void main(String[] args) {
+		SpringApplication.run(PamsApplication2Application.class, args);
+	}
+
+}

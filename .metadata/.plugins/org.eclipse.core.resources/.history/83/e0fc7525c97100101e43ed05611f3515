@@ -1,0 +1,151 @@
+package com.pams.service;
+
+import com.pams.model.Admin;
+import com.example.model.Doctor;
+import com.example.model.Patient;
+import com.pams.model.SystemLog;
+import com.pams.repository.AdminRepository;
+import com.example.repository.PatientRepository;
+import com.example.repository.DoctorRepository;
+import com.pams.repository.SystemLogRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class AdminService {
+    @Autowired 
+    private AdminRepository adminRepository;
+    @Autowired 
+    private PasswordEncoder passwordEncoder;
+    @Autowired 
+    private PatientRepository patientRepository;
+    @Autowired 
+    private DoctorRepository doctorRepository;
+    @Autowired 
+    private SystemLogRepository systemLogRepository;
+
+    /**
+     * Adds a new administrator. Hashes the password before saving.
+     * @param admin The admin object to add.
+     * @return The saved Admin object.
+     */
+    public Admin addAdmin(Admin admin) {
+        admin.setPassword(passwordEncoder.encode(admin.getPassword()));
+        Admin newAdmin = adminRepository.save(admin);
+        systemLogRepository.save(new SystemLog(null, LocalDateTime.now(), newAdmin.getEmail(), "ADD_ADMIN", "New admin created"));
+        return newAdmin;
+    }
+
+    /**
+     * Retrieves a list of all users in the system (Patients, Doctors, and Admins).
+     * Maps to manageUsers() in the PDF.
+     * @return A list of all user objects.
+     */
+    public List<Object> manageUsers() {
+        List<Object> allUsers = new java.util.ArrayList<>();
+        allUsers.addAll(patientRepository.findAll());
+        allUsers.addAll(doctorRepository.findAll());
+        allUsers.addAll(adminRepository.findAll());
+        return allUsers;
+    }
+
+    /**
+     * Deletes a user by their role and ID.
+     * @param role The role of the user (PATIENT, DOCTOR, or ADMIN).
+     * @param id The ID of the user to delete.
+     */
+    public void deleteUser(String role, Long id) {
+        switch (role.toUpperCase()) {
+            case "PATIENT":
+                patientRepository.findById(id).ifPresent(p -> {
+                    patientRepository.delete(p);
+                    systemLogRepository.save(new SystemLog(null, LocalDateTime.now(), p.getEmail(), "DELETE_USER", "Patient account deleted by Admin"));
+                });
+                break;
+            case "DOCTOR":
+                doctorRepository.findById(id).ifPresent(d -> {
+                    doctorRepository.delete(d);
+                    systemLogRepository.save(new SystemLog(null, LocalDateTime.now(), d.getEmail(), "DELETE_USER", "Doctor account deleted by Admin"));
+                });
+                break;
+            case "ADMIN":
+                adminRepository.findById(id).ifPresent(a -> {
+                    adminRepository.delete(a);
+                    systemLogRepository.save(new SystemLog(null, LocalDateTime.now(), a.getEmail(), "DELETE_USER", "Admin account deleted by Admin"));
+                });
+                break;
+        }
+    }
+
+    /**
+     * Finds an admin by their email for login authentication.
+     * @param email The email of the admin.
+     * @return An Optional containing the admin if found.
+     */
+    public Optional<Admin> findByEmail(String email) {
+        return adminRepository.findByEmail(email);
+    }
+    
+    /**
+     * Fetches a single user by their ID and role for admin viewing.
+     * @param role The role of the user.
+     * @param id The ID of the user.
+     * @return The user object, or null if not found.
+     */
+    public Object getUserByIdAndRole(String role, Long id) {
+        return switch (role.toUpperCase()) {
+            case "PATIENT" -> patientRepository.findById(id).orElse(null);
+            case "DOCTOR" -> doctorRepository.findById(id).orElse(null);
+            case "ADMIN", "SUPER_ADMIN" -> adminRepository.findById(id).orElse(null);
+            default -> null;
+        };
+    }
+    
+    /**
+     * Updates a user's profile information by an admin.
+     * @param role The role of the user.
+     * @param id The ID of the user.
+     * @param userDetails The updated user details.
+     * @return The updated user object, or null if not found.
+     */
+    public Object updateUserProfile(String role, Long id, Object userDetails) {
+        switch (role.toUpperCase()) {
+            case "PATIENT":
+                if (userDetails instanceof Patient patientDetails) {
+                    Patient patient = patientRepository.findById(id).orElseThrow(() -> new RuntimeException("Patient not found"));
+                    patient.setName(patientDetails.getName());
+                    patient.setPhone(patientDetails.getPhone());
+                    patient.setAddress(patientDetails.getAddress());
+                    patient.setDob(patientDetails.getDob());
+                    systemLogRepository.save(new SystemLog(null, LocalDateTime.now(), patient.getEmail(), "UPDATE_USER_PROFILE", "Patient profile updated by Admin"));
+                    return patientRepository.save(patient);
+                }
+                break;
+            case "DOCTOR":
+                if (userDetails instanceof Doctor doctorDetails) {
+                    Doctor doctor = doctorRepository.findById(id).orElseThrow(() -> new RuntimeException("Doctor not found"));
+                    doctor.setName(doctorDetails.getName());
+                    doctor.setPhone(doctorDetails.getPhone());
+                    doctor.setSpecialization(doctorDetails.getSpecialization());
+                    systemLogRepository.save(new SystemLog(null, LocalDateTime.now(), doctor.getEmail(), "UPDATE_USER_PROFILE", "Doctor profile updated by Admin"));
+                    return doctorRepository.save(doctor);
+                }
+                break;
+            case "ADMIN":
+            case "SUPER_ADMIN":
+                if (userDetails instanceof Admin adminDetails) {
+                    Admin admin = adminRepository.findById(id).orElseThrow(() -> new RuntimeException("Admin not found"));
+                    admin.setName(adminDetails.getName());
+                    admin.setRole(adminDetails.getRole());
+                    systemLogRepository.save(new SystemLog(null, LocalDateTime.now(), admin.getEmail(), "UPDATE_USER_PROFILE", "Admin profile updated by Admin"));
+                    return adminRepository.save(admin);
+                }
+                break;
+        }
+        return null;
+    }
+}

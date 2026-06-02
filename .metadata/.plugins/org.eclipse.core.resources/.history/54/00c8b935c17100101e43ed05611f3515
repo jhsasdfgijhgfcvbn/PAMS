@@ -1,0 +1,21 @@
+package com.pams.service;
+
+import com.pams.model.SystemLog;
+import com.example.repository.SystemLogRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import java.util.List;
+
+@Service
+public class SystemLogService {
+    @Autowired private SystemLogRepository systemLogRepository;
+
+    /**
+     * Retrieves all system logs, ordered by timestamp in descending order.
+     * Maps to viewSystemLogs() in the PDF.
+     * @return A list of system logs.
+     */
+    public List<SystemLog> viewSystemLogs() { 
+        return systemLogRepository.findAllByOrderByTimestampDesc(); 
+    }
+}
